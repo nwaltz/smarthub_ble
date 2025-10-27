@@ -165,14 +165,15 @@ class SmarthubApp:
         """
         if hasattr(self.view_data_class, 'trajectory_gridlines_check'):
             self.update_config('gridlines', self.view_data_class.trajectory_gridlines_check.get())
-        self.client.close()
+        if hasattr(self, 'client') and self.client:
+            self.client.close()
         self.root.destroy()
         # sys.exit()
 
     def login(self, username, password, login_button):
         try:
             db = self.connect_to_db_password(username, password)
-            collections = db.list_collection_names()
+            collections = db.Smarthub.list_collection_names()
             self.root.destroy()
             self.initalize_gui(db)
         except Exception as e:
@@ -197,9 +198,9 @@ class SmarthubApp:
         password_entry = ttk.Entry(self.root, show="*")
         password_entry.grid(row=1, column=1)
 
-        login_button = ttk.Button(self.root, text="Login", command=lambda: self.login(self.root, username_entry.get(), password_entry.get(), login_button))
+        login_button = ttk.Button(self.root, text="Login", command=lambda: self.login(self.root, username_entry.get(), password_entry.get()))
         login_button.grid(row=2, column=1)
-        self.root.bind("<Return>", lambda event: self.login(self.root, username_entry.get(), password_entry.get(), login_button))
+        self.root.bind("<Return>", lambda event: self.login(self.root, username_entry.get(), password_entry.get()))
 
 
         self.root.mainloop()
@@ -211,26 +212,26 @@ if __name__ == '__main__':
 
     print('Base path:', app.base_path)
 
-    pem_files = glob.glob(app.file_path + '/*.pem')
-    valid_file = False
-    if pem_files:
-        for file in pem_files:
-            try:
-                print('Authenticating with', file)
-                db = app.connect_to_db_certificate(file)
-                collections = db.Smarthub.list_collection_names()
-                print(collections)
-                valid_file = True
-                app.initalize_gui(db)
-                break
-            except Exception as e:
-                print(e)
-                pass
+    # Skip authentication - initialize with no database
+    app.initalize_gui(None)
 
-    if not valid_file:
-        app.authenticate()
-
-
-
-    # initalize_gui()
+    # Uncomment below to re-enable authentication
+    # pem_files = glob.glob(app.file_path + '/*.pem')
+    # valid_file = False
+    # if pem_files:
+    #     for file in pem_files:
+    #         try:
+    #             print('Authenticating with', file)
+    #             db = app.connect_to_db_certificate(file)
+    #             collections = db.Smarthub.list_collection_names()
+    #             print(collections)
+    #             valid_file = True
+    #             app.initalize_gui(db)
+    #             break
+    #         except Exception as e:
+    #             print(e)
+    #             pass
+    #
+    # if not valid_file:
+    #     app.authenticate()
 

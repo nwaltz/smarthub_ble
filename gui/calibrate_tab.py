@@ -47,7 +47,7 @@ class Calibrate:
 
     def __init__(self, tab, database, filepath, screen_size, config):
         self.tab = tab
-        self.test_config = database.Smarthub.test_config
+        self.test_config = database.Smarthub.test_config if database else None
         self.filepath = filepath
         self.screen_width, self.screen_height = screen_size
         self.config = config

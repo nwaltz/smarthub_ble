@@ -52,8 +52,8 @@ class RecordData:
 
     def __init__(self, tab: tk.Frame, database: MongoClient, filepath: str, screen_size: Tuple[int, int], config: dict) -> None: 
         self.tab = tab
-        self.test_collection = database.Smarthub.test_collection
-        self.test_config = database.Smarthub.test_config
+        self.test_collection = database.Smarthub.test_collection if database else None
+        self.test_config = database.Smarthub.test_config if database else None
         self.filepath = filepath
         self.screen_width, self.screen_height = screen_size
         self.config = config
@@ -156,6 +156,7 @@ class RecordData:
         accel_data = []
         gyro_data = []
 
+        # print(raw_data)
         for i in range(4):
 
             # LSB first
@@ -169,6 +170,7 @@ class RecordData:
 
             if (raw_data[1] & (1 << i)) == (1 << i):
                 gyro_data[i] *= -1
+        # print(accel_data)
         return accel_data, gyro_data
 
     def parse_data(self, left_message: bytearray, right_message: bytearray) -> None:
@@ -181,6 +183,10 @@ class RecordData:
         handles time calculation, knowing that the sensor data is acquired every 1/68 seconds
         adds to accel_left, accel_right, gyro_left, gyro_right, time_from_start in data dict
         """
+
+        # Don't parse or store data if recording has stopped
+        if self.recording_stopped or not self.recording_started:
+            return
 
         time_curr = time.time() - self.start_time
         
@@ -222,6 +228,10 @@ class RecordData:
         if there is a background set, we use self.line_pos to update the correct line in the graph
 
         """
+
+        # Check if recording has been stopped - if so, don't continue updating
+        if self.recording_stopped:
+            return
 
         # set update frequency
         # this doesn't mean the graphs are updated every 400 ms, it schedules the function to run 400 ms after this iteration ends
@@ -277,14 +287,15 @@ class RecordData:
 
             self.data['gyro_left_smoothed'] = gyro_left_smoothed
 
+
         # only get this if we somehow missed the race condition
         except ValueError:
             print('Value error in filtering, retrying')
             self.tab.after(int(update_frequency/4), self.update_graphs)
             return
         
-        gyro_left_smoothed = gyro_left_smoothed*self.left_gain
-        gyro_right_smoothed = gyro_right_smoothed*self.right_gain
+        gyro_left_smoothed = gyro_left_smoothed * self.left_gain
+        gyro_right_smoothed = gyro_right_smoothed * self.right_gain
 
         # Derive distance based on data:
         self.data['dist_m'][:] = get_distance_m(data['time_from_start'], gyro_left_smoothed,
@@ -301,6 +312,8 @@ class RecordData:
         # Process data['trajectory']:
         self.data['trajectory'][:] = get_top_traj(self.data['disp_m'], self.data['velocity'], self.data['heading_deg'],
                                                 data['time_from_start'], diameter=self.diameter, dist_wheels=self.dist_wheels)  # use displacement
+        
+        print(self.data['dist_m'])
 
         # update subplots, if there's a background make sure we update the right graphs
         # update distance plot
@@ -396,6 +409,11 @@ class RecordData:
         ttk.Label(self.tab, text="Select Calibration: ", justify='center', font=font.Font(size=14))\
             .grid(row=17, column=0, pady=10, columnspan=3)
 
+        # Check if database connection exists before trying to find calibrations
+        if self.test_config is None:
+            print("Warning: No database connection. Using default calibration values.")
+            return
+
         self.all_ids = self.test_config.find({'smarthub_id': self.smarthub_id}, {'calibration_name': 1})
 
         select_calibration = ttk.Combobox(self.tab, values=[i['calibration_name'] for i in self.all_ids])
@@ -409,6 +427,10 @@ class RecordData:
 
         updates the calibration values based on the calibration selected in the combobox
         """
+        if self.test_config is None:
+            print("Warning: No database connection. Cannot update calibration.")
+            return
+            
         calibration_name = event.widget.get()
         calibration = self.test_config.find_one({'calibration_name': calibration_name, 'smarthub_id': self.smarthub_id})
 
@@ -718,12 +740,14 @@ class RecordData:
         if self.start_recording_button['text'] == 'Start Recording':
             print('recording started')
             self.recording_started = True
+            self.recording_stopped = False
 
             self.start_recording_button['text'] = 'Stop Recording'
 
         elif self.start_recording_button['text'] == 'Stop Recording':
             print('recording stopped')
             self.recording_stopped = True
+            self.recording_started = False
             self.save_data()
 
             self.start_recording_button['text'] = 'Start Recording'
@@ -776,15 +800,18 @@ class RecordData:
             print('no data recorded')
             return
 
+        # Check if database connection exists before trying to save
+        if self.test_collection is None:
+            print("Warning: No database connection. Cannot save data to database.")
+            print("Data is still available in memory but will not be persisted.")
+            # Just reset the data, don't modify recording state (handled by start_recording)
+            self.reset_data()
+            return
+
         # this is the default _id for the database
         test_datetime = datetime.now()
         datetime_str = f"{test_datetime.month}/{test_datetime.day}/{test_datetime.year}_{test_datetime.hour}:{test_datetime.minute}:{test_datetime.second}"
         self.additional_notes = self.additional_notes_entry.get(1.0, 'end')
-
-        # confirm we got all the data, just give some time to the update_graph to process it all
-        time.sleep(0.1)
-        self.update_graphs()
-        time.sleep(0.1)
 
         # find shortest length of data
         min_len = min(len(v) for v in self.data.values())
@@ -817,9 +844,7 @@ class RecordData:
         # post to database
         id = self.test_collection.insert_one(post).inserted_id
 
-        # confirm we reset and stopped everything properly
-        self.recording_started = False
-        self.recording_stopped = True
+        # reset data after saving
         self.reset_data()
 
 

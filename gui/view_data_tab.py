@@ -62,7 +62,7 @@ class ViewData:
         # instance of record_data_tab, used to set background
         self.record_data_tab = record_data_tab
         # mongodb client
-        self.test_collection = database.Smarthub.test_collection
+        self.test_collection = database.Smarthub.test_collection if database else None
         # filepath to save data
         self.filepath = filepath
         # screen params
