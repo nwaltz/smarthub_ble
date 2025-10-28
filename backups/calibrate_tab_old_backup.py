@@ -1,5 +1,6 @@
-from gui.view_data_tab import ViewData
+from gui.view_data_tab_old_backup import ViewData
 from gui.record_data_tab import RecordData
+from utils.decode_packet import convert_from_raw
 
 import copy
 
@@ -22,14 +23,13 @@ import numpy as np
 import time
 import json
 from bleak import BleakScanner, BleakClient, BleakError
-from PIL import Image, ImageTk
 
 from base_ble.params import DATE_DIR, DATE_NOW, left_gain, left_offset, right_gain, right_offset
 
 from base_ble.calibrate import minimize_function
 from base_ble.minimize_traj import minimize_turnaround
 
-from base_ble.calc import (
+from utils.calc import (
     get_displacement_m,
     get_distance_m,
     get_velocity_m_s,
@@ -49,12 +49,11 @@ def draw_grid_lines(tab):
 
 class NewCalibrate:
 
-    def __init__(self, tab, database, filepath, screen_size, config):
+    def __init__(self, tab, database, filepath, screen_size):
         self.tab = tab
         self.test_config = database.Smarthub.test_config if database else None
         self.filepath = filepath
         self.screen_width, self.screen_height = screen_size
-        self.config = config
 
         self.data = {
             'gyro_right': [],
@@ -235,8 +234,8 @@ class NewCalibrate:
 
         self.last_time = time_curr
 
-        left_accel_data, left_gyro_data = RecordData.convert_from_raw(left_message)
-        right_accel_data, right_gyro_data = RecordData.convert_from_raw(right_message)
+        left_accel_data, left_gyro_data = convert_from_raw(left_message)
+        right_accel_data, right_gyro_data = convert_from_raw(right_message)
 
 
         self.data['gyro_left'].extend(left_gyro_data)
@@ -418,10 +417,7 @@ class NewCalibrate:
         button['text'] = 'Calibration Saved'
 
         print('successfully saved calibration')
-
     
-
-
     def create_widgets(self):
         style = ttk.Style()
 
@@ -474,5 +470,3 @@ class NewCalibrate:
         self.tab.columnconfigure(3, minsize=100)
 
         self.canvas.grid(row=2, column=4, columnspan=100, rowspan=100, padx=0, pady=0, sticky='nsew')
-        
-

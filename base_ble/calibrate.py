@@ -9,7 +9,7 @@ try:
         DIST_WHEELS_IN,
         IN_TO_M
     )
-    from base_ble.calc import (
+    from utils.calc import (
         get_displacement_m,
         get_distance_m,
         get_velocity_m_s,
@@ -22,7 +22,7 @@ except ModuleNotFoundError:
         DIST_WHEELS_IN,
         IN_TO_M
     )
-    from calc import (
+    from utils.calc import (
         get_displacement_m,
         get_distance_m,
         get_velocity_m_s,

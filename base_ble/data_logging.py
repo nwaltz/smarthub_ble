@@ -8,7 +8,7 @@ import asyncio
 from bleak import BleakScanner, BleakClient
 from params import DATE_DIR, DATE_NOW
 # Import the calculation functions:
-from calc import (
+from utils.calc import (
     get_displacement_m,
     get_distance_m,
     get_velocity_m_s,

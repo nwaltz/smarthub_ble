@@ -1,23 +1,19 @@
 from pymongo.mongo_client import MongoClient
-from pymongo.server_api import ServerApi
 import glob
 import os
 import matplotlib.pyplot as plt
-import time
 import json
 import numpy as np
-import math
 
 
 try:
-    from base_ble.calc import get_displacement_m, get_distance_m, get_velocity_m_s, get_top_traj, get_heading_deg
+    from utils.calc import get_displacement_m, get_distance_m, get_velocity_m_s, get_top_traj, get_heading_deg
     from gui.view_data_tab import ViewData
 except ModuleNotFoundError:
-    from calc import get_displacement_m, get_distance_m, get_velocity_m_s, get_top_traj, get_heading_deg
+    from utils.calc import get_displacement_m, get_distance_m, get_velocity_m_s, get_top_traj, get_heading_deg
     from ..gui.view_data_tab import ViewData
 
 from scipy.spatial import cKDTree
-from scipy.optimize import fsolve
 
 
 def compute_net_loss(points1, points2):
